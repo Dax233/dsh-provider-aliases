@@ -14,8 +14,9 @@ provider 同时挂多条凭据路由（例如两个 OpenCode Go 套餐、同一�
 
 ## 一次安装
 
-需要 DSH Desktop 0.2.x（Windows 10/11）。本仓库的 `lib/index.js` 由
-**DSH 0.2.2-rc.3** 生成。
+需要 DSH Desktop 0.2.x / 0.3.x（Windows 10/11）。本仓库的 `lib/index.js` 与
+`lib/provider-row.js` 由 **DSH 0.3.0-rc.1** 生成（0.3.0 起新增 `./provider`
+入口，provider 行与 `providers` 字典共享同一套别名补丁）。
 
 ```sh
 dsh plugin --profile desktop add github:Dax233/dsh-provider-aliases

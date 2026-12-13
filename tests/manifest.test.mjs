@@ -9,6 +9,7 @@ const read = (relative) => readFileSync(join(root, relative), 'utf8')
 const manifest = JSON.parse(read('package.json'))
 const adapter = read('lib/index.js')
 const client = read('client.js')
+const providerRow = read('lib/provider-row.js')
 
 test('package keeps the upstream adapter name and ships a Client half', () => {
   assert.equal(manifest.name, '@deepseek-ai/dsh-llm-pi-ai')
@@ -34,7 +35,22 @@ test('every alias patch is present in the generated adapter', () => {
     'profile.catalogError, profile.catalog',
   ]
   for (const marker of markers) assert.ok(adapter.includes(marker), `missing patch marker: ${marker}`)
-  assert.ok(adapter.includes('export { Config, PiAiAdapter, apply, inject, name, recordKeyFor, supportedProtocols };'))
+  // 0.3.0 stopped re-exporting recordKeyFor from the adapter entry point.
+  assert.ok(adapter.includes('export { Config, PiAiAdapter, apply, inject, name, supportedProtocols };'))
+})
+
+test('the 0.3.0 provider-row entry point carries the alias patches too', () => {
+  assert.equal(manifest.exports['./provider'], './lib/provider-row.js')
+  assert.equal(manifest.exports['./provider/locale/*.json'], './locale/provider/*.json')
+  const markers = [
+    'catalog: z.string()',
+    'names catalog',
+    'catalogId = request.catalog ?? provider',
+    '...source.catalog === void 0 ? {} : { catalog: source.catalog }',
+    'catalogProvider(spec.catalog ?? spec.provider)',
+  ]
+  for (const marker of markers) assert.ok(providerRow.includes(marker), `missing provider-row marker: ${marker}`)
+  assert.ok(providerRow.includes('export { Config, apply, inject, name };'))
 })
 
 test('route aliases resolve catalog metadata before route overrides', () => {
@@ -53,12 +69,18 @@ test('route aliases resolve catalog metadata before route overrides', () => {
       'if (catalog !== void 0 && (spec.catalog !== void 0 || spec.api === void 0)) return reuseCatalogProvider(catalog, spec);',
     ),
   )
+  assert.ok(
+    providerRow.includes(
+      'const api = request.catalog !== void 0 ? base?.api ?? request.api ?? routeApi : request.api ?? base?.api ?? routeApi;',
+    ),
+  )
 })
 
 test('runtime peers are declared but never installed', () => {
   assert.equal(manifest.dependencies, undefined)
   assert.ok(manifest.peerDependencies['@deepseek-ai/dsh-llm'])
   assert.ok(manifest.peerDependencies['@earendil-works/pi-ai'])
+  assert.ok(manifest.peerDependencies['@deepseek-ai/cordis'])
 })
 
 test('the Client module registers the settings section for this package id', () => {
@@ -83,6 +105,7 @@ test('locales carry display metadata', () => {
 test('runtime and support files exist', () => {
   for (const file of [
     'lib/index.js',
+    'lib/provider-row.js',
     'client.js',
     'icon.svg',
     'LICENSE',
@@ -92,10 +115,11 @@ test('runtime and support files exist', () => {
     'tools/sync.mjs',
     'tools/install.mjs',
     'tools/add-route.mjs',
+    'locale/provider/en.json',
   ]) {
     assert.ok(statSync(join(root, file)).size > 0, `${file} is empty or missing`)
   }
-  for (const entry of ['client.js', 'lib/index.js', 'icon.svg', 'locale/*.json']) {
+  for (const entry of ['lib/index.js', 'lib/provider-row.js', 'client.js', 'icon.svg', 'locale/*.json', 'locale/provider/*.json']) {
     assert.ok(manifest.files.includes(entry), `files[] covers ${entry}`)
   }
   assert.ok(read('icon.svg').length < 256 * 1024)
