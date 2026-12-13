@@ -22,8 +22,24 @@ provider 同时挂多条凭据路由（例如两个 OpenCode Go 套餐、同一�
 dsh plugin --profile desktop add github:Dax233/dsh-provider-aliases
 ```
 
-然后**重启 DSH Desktop**：安装的是同名覆盖包，Loader 原有的 `llm-pi-ai` 行
-会解析到它，Host 半边接管适配器，Client 半边提供设置面板。
+然后按 DSH 版本二选一，再**重启 DSH Desktop**：
+
+- **DSH 0.2.x**：安装的是同名覆盖包，Loader 原有的 `llm-pi-ai` 行会解析到它；
+- **DSH 0.3.0+**：`dsh-base` 已在 `dependencies` 里声明 `@deepseek-ai/dsh-llm-pi-ai`，
+  该行只加载安装包自带的副本，同名覆盖**不再生效**。需要在
+  `~/.dsh/profiles/<name>/cordis.patch.yml` 里禁用原行并按路径插入一份（原有的
+  `- id: llm-pi-ai` providers 字典条目保持在其后，配置会落到新行上）：
+
+  ```yaml
+  - id: llm-pi-ai
+    disabled: true
+  - insert:
+      - id: llm-pi-ai
+        name: ./node_modules/@deepseek-ai/dsh-llm-pi-ai/lib/index.js
+  ```
+
+Host 半边接管适配器，Client 半边提供设置面板。**已在 DSH 0.3.0-rc.1 端到端实测**
+（路径行按上述写法加载，模型别名页与别名路由请求正常）。
 
 > 为什么是可安装依赖而不是普通 bundle：DSH 在 Loader 启动时按名字
 > `@deepseek-ai/dsh-llm-pi-ai` 解析 `llm-pi-ai` 行，普通插件无法在运行时替换
